@@ -136,12 +136,8 @@ function face(a){const{w,h,src}=a,n=w*h,dark=new Uint8Array(n),seen=new Uint8Arr
   const inq=new Set(q);for(let y=y0;y<=y1;y++){let l=-1,r=-1;for(let X=x0;X<=x1;X++)if(inq.has(y*w+X)){if(l<0)l=X;r=X}
    for(let X=l;l>=0&&X<=r;X++){const o=(y*w+X)*4;for(let k=0;k<4;k++)d.data[o+k]=src[o+k]}}}
  g.putImageData(d,0,0);return out}
-/* mỗi vị trí có 2 lớp: lớp trên theo màu mẫu, lớp dưới đảo màu */
-function dress(a){const m=a.P.length,top=a.P.map(p=>p.c),under=top.slice();
- for(let t=0;t<60;t++){under.sort(()=>Math.random()-.5);if(under.every((c,i)=>c!==top[i]))break}
- for(const p of a.P){shape(a,p);p.up=[];p.img=weave(p,p.mask)}
- a.P.forEach((p,i)=>{const q={...p,c:under[i],up:[i]};q.img=weave(q,p.mask);a.P.push(q)});
- for(const p of a.P)delete p.mask;a.m=m;a.face=face(a)}
+/* mỗi mảnh là một sợi len */
+function dress(a){for(const p of a.P){shape(a,p);p.up=[];p.img=weave(p,p.mask);delete p.mask}a.face=face(a)}
 const exposed=(P,i,gone)=>!gone[i]&&P[i].up.every(j=>gone[j]);
 /* tạo thứ tự hộp luôn giải được với 2 hộp, 5 ô chờ */
 function makeQueue(P){
@@ -163,7 +159,7 @@ function newGame(mode,level=1,score=0,boost){
  state='load';$('menu').hidden=$('pop').hidden=true;
  const t=MODES[mode][1],idx=t?Math.random()*SPR.length|0:ORDER[(level-1)%SPR.length];
  const img=new Image();img.onload=()=>{
-  const art=cut(img,t?12:Math.min(24,9+level*2));dress(art);
+  const art=cut(img,t?21:Math.min(45,15+level*3));dress(art);
   G={mode,level,score,art,queue:makeQueue(art.P),boxes:[null,null,null,null],locked:[false,false,true,true],unlocked:false,slots:[],cap:5,peak:0,
    boost:boost||{magnet:2,shuffle:1,slot:3},time:t,zoom:1,msg:'',msgT:0,fx:[],anim:[],end:0,left:art.P.length};
   refill();state='play'};
@@ -195,7 +191,7 @@ function check(){
    else if(!G.boost.slot&&!G.boost.magnet&&!G.boost.shuffle&&(G.unlocked||!G.locked.includes(true)))G.end=.9;
    else{state='stuck';popup('<h2>Ô chờ đã đầy</h2><p>Dùng trợ giúp hoặc mở khóa hộp để gỡ tiếp.</p>',[['Tiếp tục',()=>{state='play';$('pop').hidden=true},1],['Chịu thua',()=>finish(false)]])}}}}
 function tapArt(mx,my){const R=artRect(),a=G.art,X=Math.floor((mx-R.x)/R.s),Y=Math.floor((my-R.y)/R.s);
- let i=-1;for(let r=0;r<=10&&i<0;r+=5)for(const[dx,dy]of[[0,0],[r,0],[-r,0],[0,r],[0,-r]]){const u=X+dx,v=Y+dy;if(u>=0&&v>=0&&u<a.w&&v<a.h){const j=a.id[v*a.w+u];if(j>=0){const n=a.P[j].gone?j+a.m:j;if(!a.P[n].gone){i=n;break}}}}
+ let i=-1;for(let r=0;r<=10&&i<0;r+=5)for(const[dx,dy]of[[0,0],[r,0],[-r,0],[0,r],[0,-r]]){const u=X+dx,v=Y+dy;if(u>=0&&v>=0&&u<a.w&&v<a.h){const j=a.id[v*a.w+u];if(j>=0&&!a.P[j].gone){i=j;break}}}
  if(i<0)return;
  if(!G.boxes.some(b=>b&&b.c===a.P[i].c&&b.n<3)&&G.slots.length>=G.cap){say('Ô chờ đã đầy');beep(180,.12);check();return}
  take(i);check()}
@@ -226,9 +222,11 @@ const stars=n=>`<div class="row">${[1,2,3].map((i,k)=>`<span id="st${k}" style="
 function reveal(){[0,1,2].forEach(k=>setTimeout(()=>{const e=$('st'+k);if(e){e.style.visibility='';beep(600+k*150,.12)}},250+k*300))}
 function finish(win){
  state='over';const t=MODES[G.mode][1],m=MODES[G.mode][2];
- if(win&&!t){ const n=G.peak<=2?3:G.peak<=4?2:1;LS.set('level',G.level+1);
-  popup(`<h2>Gỡ xong màn ${G.level}</h2>${stars(n)}<p>${['','Cố lên nhé!','Khá lắm!','Xuất sắc!'][n]}${n<3?' Giữ ô chờ ít cuộn hơn để được thêm sao.':''}</p><p>Điểm: ${G.score}</p>`,
-  [['Màn tiếp theo',()=>newGame('classic',G.level+1,G.score,{magnet:Math.max(2,G.boost.magnet),shuffle:Math.max(1,G.boost.shuffle),slot:Math.max(3,G.boost.slot)}),1],['Lưu điểm và nghỉ',()=>over()]]);reveal();return}
+ if(win&&!t){ const n=G.peak<=2?3:G.peak<=4?2:1,done=G;LS.set('level',G.level+1);
+  const next=()=>newGame('classic',done.level+1,done.score,{magnet:Math.max(2,done.boost.magnet),shuffle:Math.max(1,done.boost.shuffle),slot:Math.max(3,done.boost.slot)});
+  popup(`<h2>Gỡ xong màn ${G.level}</h2>${stars(n)}<p>${['','Cố lên nhé!','Khá lắm!','Xuất sắc!'][n]}</p><p>Điểm: ${G.score}</p><p>Đang qua màn tiếp theo...</p>`,
+  [['Lưu điểm và nghỉ',()=>over()]]);reveal();
+  const card=$('card').firstChild;setTimeout(()=>{if(G===done&&$('card').firstChild===card)next()},2200);return}
  over()}
 function over(){state='over';const m=G.mode,a=400*MODES[m][2],b=800*MODES[m][2],s=G.score,n=s>=b?3:s>=a?2:1,need=n<3?(n===1?a:b)-s:0;
  popup(`<h2>${MODES[m][1]?'Hết giờ':'Kết thúc'}</h2>${stars(n)}<p>${['','Cố lên nhé!','Khá lắm!','Xuất sắc!'][n]}${need?` Thêm ${need} điểm để được ${n+1} sao.`:''}</p><p style="font-size:34px">${s} điểm</p><input id="nm" maxlength="12" placeholder="Tên của bạn">`,
@@ -320,7 +318,7 @@ function draw(dt){
  x.translate(R.x+aw/2,R.y+ah);
  x.save();x.scale(1,.1);const sh=x.createRadialGradient(0,0,0,0,0,aw*.45);sh.addColorStop(0,'#5a3d5640');sh.addColorStop(1,'#5a3d5600');x.fillStyle=sh;x.fillRect(-aw/2,-aw/2,aw,aw);x.restore();
  x.rotate(Math.sin(T*1.3)*.006);x.scale(1-br+w,1+br-w);x.translate(-aw/2,-ah);x.scale(R.s,R.s);
- {const{P,m}=G.art;for(let j=0;j<m;j++){const hi=P[j],lo=P[j+m];if(hi.gone&&(!lo.gone||lo.t<1))piece(lo,lo.gone?1-lo.t:1);if(!hi.gone||hi.t<1)piece(hi,hi.gone?1-hi.t:1)}
+ {for(const p of G.art.P)if(!p.gone||p.t<1)piece(p,p.gone?1-p.t:1)
   if(G.left)x.drawImage(G.art.face,0,0)}
  x.restore();
  /* thanh phóng to */
